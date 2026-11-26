@@ -59,7 +59,7 @@ class CardPaymentGatewayTest {
         assertEquals(1, terminal.attempts("ref-cancel"))
     }
 
-    @Test fun `queryStatus never charges and unknown ref is Unknown`() {
+    @Test fun `queryStatus never charges and unknown ref is Unknown`() = runBlocking {
         assertEquals(CardResult.Unknown("NOT_FOUND"), gateway.queryStatus("never-charged"))
         assertEquals(0, terminal.attempts("never-charged"))
     }
@@ -67,5 +67,29 @@ class CardPaymentGatewayTest {
     @Test fun `callbacks come from a background thread but the wrapper returns normally`() = runBlocking {
         val r = withTimeout(5_000) { gateway.charge(50_000, "ref-thread") }
         assertTrue(r is CardResult.Approved)
+    }
+}
+
+class CardPaymentGatewayFailureTest {
+    @Test fun `terminal throws on charge - we query instead of re-sending`() = runBlocking {
+        val inner = com.example.cafepos.core.payment.LocalCardTerminal()
+        val flaky = object : com.example.cafepos.core.payment.CardTerminal by inner {
+            override fun charge(amountPoisha: Long, ref: String, callback: LegacyCardTerminal.Callback) {
+                inner.charge(amountPoisha, ref, callback) // reached the terminal...
+                throw RuntimeException("binder died")    // ...but the reply was lost
+            }
+        }
+        val r = CardPaymentGateway(flaky).charge(60_000, "ref-flaky")
+        assertEquals(CardResult.Approved(null), r)
+        assertEquals(1, inner.attempts("ref-flaky"))
+    }
+
+    @Test fun `unreachable terminal on query is Unknown`() = runBlocking {
+        val dead = object : com.example.cafepos.core.payment.CardTerminal {
+            override fun charge(amountPoisha: Long, ref: String, callback: LegacyCardTerminal.Callback) = throw RuntimeException("down")
+            override fun queryStatus(ref: String): String = throw RuntimeException("down")
+            override fun attempts(ref: String): Int = throw RuntimeException("down")
+        }
+        assertTrue(CardPaymentGateway(dead).charge(60_000, "x") is CardResult.Unknown)
     }
 }
