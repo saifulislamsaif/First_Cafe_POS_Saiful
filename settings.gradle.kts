@@ -21,3 +21,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "First_Cafe_POS_Saiful"
 include(":app")
+include(":core")
