@@ -53,7 +53,9 @@ waits on the deferred for at most 15 s with `withTimeoutOrNull`. The caller has 
   nobody awaits, which is harmless: no crash, no state change. The charge runs in an application-scoped coroutine,
   not `viewModelScope`, so rotating the screen does not cancel it. Only process death can. On the next launch,
   `PaymentCoordinator.recover()` finds every attempt still `PENDING` and resolves it with `queryStatus(ref)`,
-  never with `charge()`.
+  never with `charge()`. The unchanged `LegacyCardTerminal` runs in its own `:terminal` process behind AIDL, the way
+  a real terminal is a separate device. So after our process dies, the terminal still remembers the charge and
+  `queryStatus` returns the true answer (`APPROVED`), not `NOT_FOUND`.
 
 ### C3 — POST reached the server, app killed before reading the response
 
