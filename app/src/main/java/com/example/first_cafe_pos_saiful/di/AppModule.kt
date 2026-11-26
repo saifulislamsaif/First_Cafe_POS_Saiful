@@ -3,7 +3,6 @@ package com.example.first_cafe_pos_saiful.di
 import android.content.Context
 import androidx.room.Room
 import androidx.work.WorkManager
-import com.devsstream.terminal.LegacyCardTerminal
 import com.example.cafepos.core.api.FakeOrderSocket
 import com.example.cafepos.core.api.FakePosApi
 import com.example.cafepos.core.api.FakeServerClock
@@ -12,6 +11,7 @@ import com.example.cafepos.core.api.FileFakeServerStore
 import com.example.cafepos.core.api.NetworkStatus
 import com.example.cafepos.core.api.PosApi
 import com.example.cafepos.core.payment.CardPaymentGateway
+import com.example.cafepos.core.payment.CardTerminal
 import com.example.cafepos.core.time.DeviceClock
 import com.example.cafepos.core.time.ServerTimeKeeper
 import com.example.first_cafe_pos_saiful.data.db.CatalogDao
@@ -22,6 +22,7 @@ import com.example.first_cafe_pos_saiful.data.time.AndroidDeviceClock
 import com.example.first_cafe_pos_saiful.data.time.AndroidNetworkStatus
 import com.example.first_cafe_pos_saiful.data.time.PrefsTimeAnchorStore
 import com.example.first_cafe_pos_saiful.sync.SyncScheduler
+import com.example.first_cafe_pos_saiful.terminal.RemoteCardTerminal
 import com.example.first_cafe_pos_saiful.sync.WorkManagerSyncScheduler
 import dagger.Binds
 import dagger.Module
@@ -72,10 +73,10 @@ object AppModule {
     fun fakeOrderSocket(controls: FakeServerControls): FakeOrderSocket = FakeOrderSocket(controls)
 
     @Provides @Singleton
-    fun legacyCardTerminal(): LegacyCardTerminal = LegacyCardTerminal()
+    fun remoteCardTerminal(@ApplicationContext context: Context): RemoteCardTerminal = RemoteCardTerminal(context)
 
     @Provides @Singleton
-    fun cardGateway(terminal: LegacyCardTerminal): CardPaymentGateway = CardPaymentGateway(terminal)
+    fun cardGateway(terminal: RemoteCardTerminal): CardPaymentGateway = CardPaymentGateway(terminal as CardTerminal)
 
     @Provides @Singleton @ApplicationScope
     fun applicationScope(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

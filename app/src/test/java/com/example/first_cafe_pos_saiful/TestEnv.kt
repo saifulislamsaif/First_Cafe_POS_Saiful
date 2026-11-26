@@ -16,6 +16,7 @@ import com.example.cafepos.core.catalog.PosJson
 import com.example.cafepos.core.catalog.Product
 import com.example.cafepos.core.catalog.Selection
 import com.example.cafepos.core.payment.CardPaymentGateway
+import com.example.cafepos.core.payment.LocalCardTerminal
 import com.example.cafepos.core.pricing.CartLine
 import com.example.cafepos.core.time.DeviceClock
 import com.example.cafepos.core.time.InMemoryTimeAnchorStore
@@ -77,7 +78,7 @@ class TestEnv(
     val api = RecordingApi(fakeApi)
     val timeKeeper = ServerTimeKeeper(device, InMemoryTimeAnchorStore())
     val scheduler = CountingScheduler()
-    val gateway = CardPaymentGateway(terminal, cardTimeoutMillis)
+    val gateway = CardPaymentGateway(LocalCardTerminal(terminal), cardTimeoutMillis)
     var appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     val catalogs = CatalogRepository(api, db.catalogDao(), timeKeeper, device)

@@ -27,6 +27,12 @@
             </intent-filter>
         </activity>
 
+        <!-- The simulated card terminal runs in its own process, like a separate device. -->
+        <service
+            android:name=".terminal.TerminalService"
+            android:exported="false"
+            android:process=":terminal" />
+
         <!-- WorkManager is initialised on demand with the Hilt worker factory (PosApp). -->
         <provider
             android:name="androidx.startup.InitializationProvider"

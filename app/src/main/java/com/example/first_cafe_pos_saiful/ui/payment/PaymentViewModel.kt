@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.cafepos.core.money.Money
+import com.example.cafepos.core.payment.CardPaymentGateway
 import com.example.cafepos.core.pricing.PriceBreakdown
 import com.example.first_cafe_pos_saiful.data.db.CardAttemptEntity
 import com.example.first_cafe_pos_saiful.data.db.CardAttemptStatus
@@ -22,6 +23,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -34,6 +36,8 @@ data class PaymentUiState(
     val attempts: List<CardAttemptEntity> = emptyList(),
     val order: OrderEntity? = null,
     val payments: List<PaymentEntity> = emptyList(),
+    /** ref -> how many times charge() reached the terminal (proof of "never charged twice"). */
+    val terminalCharges: Map<String, Int?> = emptyMap(),
 ) {
     val payable: Long get() = session?.payable ?: 0
     val approved: Long get() = attempts.filter { it.status == CardAttemptStatus.APPROVED }.sumOf { it.amount }
@@ -50,6 +54,7 @@ class PaymentViewModel @Inject constructor(
     savedState: SavedStateHandle,
     private val coordinator: PaymentCoordinator,
     private val checkout: CheckoutRepository,
+    private val gateway: CardPaymentGateway,
     private val orders: OrderRepository,
 ) : ViewModel() {
     /** Navigation argument; restored by SavedStateHandle after rotation and process death. */
@@ -59,13 +64,15 @@ class PaymentViewModel @Inject constructor(
     val messageFlow = messages.receiveAsFlow()
 
     private val sessionFlow = checkout.observeSession(clientId)
+    private val attemptsFlow = checkout.observeAttempts(clientId)
+    private val terminalCharges = attemptsFlow.mapLatest { list -> list.associate { it.ref to gateway.terminalAttempts(it.ref) } }
 
     val state: StateFlow<PaymentUiState> = combine(
+        combine(attemptsFlow, terminalCharges, ::Pair),
         sessionFlow,
-        checkout.observeAttempts(clientId),
         sessionFlow.flatMapLatest { s -> s?.orderLocalId?.let { orders.observeOrder(it) } ?: flowOf(null) },
         sessionFlow.flatMapLatest { s -> s?.orderLocalId?.let { orders.observePayments(it) } ?: flowOf(emptyList()) },
-    ) { session, attempts, order, payments ->
+    ) { (attempts, charges), session, order, payments ->
         PaymentUiState(
             loading = false,
             session = session,
@@ -73,6 +80,7 @@ class PaymentViewModel @Inject constructor(
             attempts = attempts,
             order = order,
             payments = payments,
+            terminalCharges = charges,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PaymentUiState())
 

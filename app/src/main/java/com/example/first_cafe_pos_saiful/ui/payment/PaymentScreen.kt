@@ -68,7 +68,7 @@ fun PaymentScreen(snackbar: SnackbarHostState, onDone: () -> Unit, vm: PaymentVi
             Card { Column(Modifier.padding(12.dp)) {
                 Text("Card attempts", fontWeight = FontWeight.Bold)
                 s.attempts.forEach { a ->
-                    Text("${a.ref.takeLast(4)}  ${money(a.amount)}  ${a.status}" + (a.declineReason?.let { " · $it" } ?: "") + (a.authCode?.let { " · $it" } ?: "") + (a.resolvedBy?.let { " · by $it" } ?: ""),
+                    Text("${a.ref.takeLast(4)}  ${money(a.amount)}  ${a.status}" + (a.declineReason?.let { " · $it" } ?: "") + (a.authCode?.let { " · $it" } ?: "") + (a.resolvedBy?.let { " · by $it" } ?: "") + (s.terminalCharges[a.ref]?.let { " · terminal charges: $it" } ?: ""),
                         style = MaterialTheme.typography.bodySmall)
                 }
             } }

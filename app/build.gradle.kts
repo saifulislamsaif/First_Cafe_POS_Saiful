@@ -41,6 +41,7 @@ android {
     }
     buildFeatures {
         compose = true
+        aidl = true
     }
     testOptions {
         unitTests {
